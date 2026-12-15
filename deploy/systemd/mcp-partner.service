@@ -1,0 +1,20 @@
+# 示例第三方 MCP 服务（知识库检索 + Bearer 鉴权），可替换成真实供应商
+[Unit]
+Description=示例第三方 MCP 服务
+After=network.target
+
+[Service]
+Type=simple
+User=agent
+Group=agent
+WorkingDirectory=/opt/agent-platform
+EnvironmentFile=/opt/agent-platform/.env
+Environment=KNOWLEDGE_DIR=/opt/agent-platform/data/knowledge
+ExecStart=/opt/agent-platform/.venv/bin/uvicorn mcp_service.partner_main:app --host 127.0.0.1 --port 9101 --log-level info
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,20 @@
+# 内置业务 MCP 服务（只读订单/客户查询），独立进程独立扩缩
+[Unit]
+Description=内置业务 MCP 服务
+After=network.target
+
+[Service]
+Type=simple
+User=agent
+Group=agent
+WorkingDirectory=/opt/agent-platform
+EnvironmentFile=/opt/agent-platform/.env
+Environment=BUSINESS_DB_PATH=/opt/agent-platform/data/business.db
+ExecStart=/opt/agent-platform/.venv/bin/uvicorn mcp_service.main:app --host 127.0.0.1 --port 9100 --log-level info
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

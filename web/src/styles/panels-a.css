@@ -1,0 +1,32 @@
+/* 面板补充样式：只在 app.css 的既有类上做窄补充，不改动原文件 */
+
+/* 一次性口令（新建组织的管理员）：内联展示，不占模态层 */
+.pa-secret{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  margin:2px 0 10px;padding:9px 10px;
+  border:1px solid var(--ok-line);border-radius:4px;background:var(--ok-soft);
+}
+.pa-secret-k{
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;
+  color:var(--ok);text-transform:uppercase;flex:none;
+}
+.pa-secret-t{font-size:11px;color:var(--ink-1);flex:1 1 auto;min-width:0}
+.pa-secret code{
+  flex:1 1 140px;min-width:0;padding:5px 8px;border:1px solid var(--line-2);border-radius:3px;
+  background:#fff;font-family:var(--mono);font-size:12px;color:var(--ink-1);overflow-wrap:anywhere;
+}
+.pa-secret .btn{height:auto;flex:none}
+.pa-secret-note{flex-basis:100%;font-size:10.5px;line-height:1.5;color:var(--ink-2)}
+
+/* 组织表：三列（组织/状态/模式），成员数放在首列副行 */
+.adm-tab.compact .c-last{color:var(--ink-4)}
+
+/* 模型编辑表单里的关闭按钮：沿用 .me-close 的位置，图标用文字兜底 */
+.model-editor .me-close{width:26px;height:26px;font-size:15px;line-height:1;padding:0}
+
+/* 分配面板里的空租户提示 */
+.assign-orgs[data-empty="1"]{display:block}
+
+/* 知识库命中片段放宽到两行以上的可读宽度 */
+.kh-text{overflow-wrap:anywhere}
+/* 根节点高度与布局统一在 app.css 的「工作台改版」段落维护 */

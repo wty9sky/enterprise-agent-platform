@@ -1,0 +1,294 @@
+# Kubernetes 清单：平台两副本 + 两个 MCP 服务 + 共享 PVC。
+# 注意：工作区、模型配置、业务库、知识库都挂 /data，必须可多副本共享（RWX）。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-platform
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-config
+  namespace: agent-platform
+data:
+  AGENT_MODEL: deepseek-chat
+  AGENT_MODEL_PROVIDER: deepseek
+  MODEL_BASE_URL: https://api.deepseek.com
+  AGENT_MAX_CONTEXT_TOKENS: "80000"
+  AGENT_COMPACT_THRESHOLD: "60000"
+  TOOL_RESULT_EVICTION_CHARS: "80000"
+  AUTH_ENABLED: "true"
+  LOG_FORMAT: json
+  NOTIFY_ENABLED: "false"
+  AUTH_COOKIE_SECURE: "true"
+  BOOTSTRAP_ADMIN_EMAIL: admin@platform.local
+  SKILL_BACKEND: postgres
+  SKILL_GIT_PATH: /data/skill-repo
+  SKILL_CONFIGMAP_PATH: /data/skill-configmaps
+  SUBAGENT_TIMEOUT_SECONDS: "180"
+  AGENT_PERMISSION_MODE: EXPLORE
+  TENANT_QPS_LIMIT: "100"
+  BUILTIN_MCP_URL: http://mcp-business.agent-platform.svc.cluster.local:80/mcp
+  PARTNER_MCP_URL: http://mcp-partner.agent-platform.svc.cluster.local:80/mcp
+  MCP_TIMEOUT_SECONDS: "5"
+  DB_BACKEND: postgres
+  STATE_BACKEND: redis
+  WORKSPACE_BACKEND: local
+  HOST: 0.0.0.0
+  PORT: "8080"
+  LOG_LEVEL: INFO
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: platform-secrets
+  namespace: agent-platform
+type: Opaque
+stringData:
+  # Replace with real credentials; do not commit them.
+  MODEL_API_KEY: ""
+  BOOTSTRAP_ADMIN_PASSWORD: ""
+  ENCRYPTION_KEY: ""
+  NOTIFY_WEBHOOK_URL: ""
+  PG_DSN: postgresql://agent:agentpass@postgres.agent-platform.svc.cluster.local:5432/agentplatform
+  REDIS_URL: redis://redis.agent-platform.svc.cluster.local:6379/0
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: platform-data
+  namespace: agent-platform
+spec:
+  accessModes: ["ReadWriteMany"]   # every replica must see the same workspaces
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform
+  namespace: agent-platform
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: platform
+  template:
+    metadata:
+      labels:
+        app: platform
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: platform
+          image: registry.example.com/agent-platform:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: platform-config
+            - secretRef:
+                name: platform-secrets
+          env:
+            - name: WORKSPACE_ROOT
+              value: /data/workspaces
+            - name: SKILLS_ROOT
+              value: /data/skills
+            - name: SNAPSHOT_ROOT
+              value: /data/snapshots
+            - name: BUSINESS_DB_PATH
+              value: /data/business.db
+            - name: MODEL_CONFIG_PATH
+              value: /data/config/platform.yaml
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 8
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: platform-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform
+  namespace: agent-platform
+spec:
+  selector:
+    app: platform
+  ports:
+    - port: 80
+      targetPort: 8080
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: platform
+  namespace: agent-platform
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"      # SSE must not be buffered
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: agent.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: platform
+                port:
+                  number: 80
+---
+# PostgreSQL and Redis are expected to be managed services in production.
+# For an in-cluster quick start, point PG_DSN / REDIS_URL at the compose
+# services or your operator's CRs.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-business
+  namespace: agent-platform
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mcp-business
+  template:
+    metadata:
+      labels:
+        app: mcp-business
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: mcp-business
+          image: registry.example.com/agent-platform:0.1.0
+          command: ["uvicorn", "mcp_service.main:app", "--host", "0.0.0.0", "--port", "8080"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: BUSINESS_DB_PATH
+              value: /data/business.db
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: platform-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-business
+  namespace: agent-platform
+spec:
+  selector:
+    app: mcp-business
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-partner
+  namespace: agent-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-partner
+  template:
+    metadata:
+      labels:
+        app: mcp-partner
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: mcp-partner
+          image: registry.example.com/agent-platform:0.1.0
+          command: ["uvicorn", "mcp_service.partner_main:app", "--host", "0.0.0.0", "--port", "8080"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: KNOWLEDGE_DIR
+              value: /data/knowledge
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 300m, memory: 128Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: platform-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-partner
+  namespace: agent-platform
+spec:
+  selector:
+    app: mcp-partner
+  ports:
+    - port: 80
+      targetPort: 8080

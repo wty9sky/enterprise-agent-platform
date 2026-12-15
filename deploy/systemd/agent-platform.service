@@ -1,0 +1,29 @@
+# 平台主进程：默认单 worker（进程内会话锁只在单事件循环内有效），扩缩靠多实例
+# 安装：cp deploy/systemd/*.service /etc/systemd/system/ && systemctl daemon-reload
+[Unit]
+Description=AgentScope 企业级 Agent 平台
+After=network.target postgresql.service redis.service
+Wants=postgresql.service redis.service
+
+[Service]
+Type=simple
+User=agent
+Group=agent
+WorkingDirectory=/opt/agent-platform
+EnvironmentFile=/opt/agent-platform/.env
+Environment=HOST=127.0.0.1
+Environment=PORT=8099
+ExecStart=/opt/agent-platform/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8099 --log-level info
+Restart=always
+RestartSec=3
+# 优雅停机：给在途 SSE 与状态落盘留时间
+KillSignal=SIGTERM
+TimeoutStopSec=30
+# 基础加固
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/agent-platform/data
+
+[Install]
+WantedBy=multi-user.target

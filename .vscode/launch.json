@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "C/C++ Runner: Debug Session",
+      "type": "lldb",
+      "request": "launch",
+      "args": [],
+      "cwd": "/Users/wangtianyang/Documents/Projects/MineApps/deepseek日常对话/enterprise-agent-platform",
+      "program": "/Users/wangtianyang/Documents/Projects/MineApps/deepseek日常对话/enterprise-agent-platform/build/Debug/outDebug"
+    }
+  ]
+}

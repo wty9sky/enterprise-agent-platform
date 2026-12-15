@@ -1,0 +1,54 @@
+/* 面板补充样式：只在 app.css 的既有类上做窄补充，不改动原文件 */
+
+/* 审计表：8 列（时间/事件/用户/工具/决策/阶段/耗时/目标） */
+.atab.atab-8{min-width:438px}
+.atab.atab-8 .c-time{width:50px}
+.atab.atab-8 .c-evt{width:64px}
+.atab.atab-8 .c-user{width:46px}
+.atab.atab-8 .c-tool{width:56px}
+.atab.atab-8 .c-dec{width:40px}
+.atab.atab-8 .c-stage{width:46px}
+.atab.atab-8 .c-ms{width:34px}
+.atab.atab-8 .c-tgt{width:auto;min-width:72px}
+.atab.atab-8 tr.row{cursor:pointer}
+.atab.atab-8 tr.row:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+
+/* 账号表：账号信息（邮箱/姓名/最近登录）聚在第一列，窄面板里仍可读 */
+.adm-tab.accounts{min-width:0;table-layout:fixed}
+.adm-tab.accounts th,.adm-tab.accounts td{padding:8px 5px;vertical-align:top}
+.adm-tab.accounts th:first-child,.adm-tab.accounts td:first-child{padding-left:7px}
+.adm-tab.accounts th:last-child,.adm-tab.accounts td:last-child{padding-right:7px}
+.adm-tab.accounts .c-acct{min-width:0}
+.adm-tab.accounts .c-email{font-family:var(--mono);font-size:9.5px;color:var(--ink-1);overflow-wrap:anywhere;line-height:1.4}
+.adm-tab.accounts .c-name{font-size:11px;color:var(--ink-1);line-height:1.4;margin-top:1px;overflow-wrap:anywhere}
+.adm-tab.accounts .c-last{font-family:var(--mono);font-size:8.5px;color:var(--ink-3);margin-top:2px;line-height:1.4}
+.adm-tab.accounts select{width:100%;max-width:100%;height:24px;padding:0 14px 0 4px;font-size:10px}
+.adm-tab.accounts .status-pill{display:inline-block}
+.adm-tab.accounts .row-act{font-size:9.5px;padding:2px 5px}
+
+/* 一次性口令：内联展示，不占模态层 */
+.secret-inline{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  margin:2px 0 10px;padding:9px 10px;
+  border:1px solid var(--ok-line);border-radius:4px;background:var(--ok-soft);
+}
+.secret-inline .si-k{font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;color:var(--ok);text-transform:uppercase;flex:none}
+.secret-inline code{
+  flex:1 1 140px;min-width:0;padding:5px 8px;border:1px solid var(--line-2);border-radius:3px;
+  background:#fff;font-family:var(--mono);font-size:12px;color:var(--ink-1);overflow-wrap:anywhere;
+}
+.secret-inline .si-note{flex-basis:100%;font-size:10.5px;line-height:1.5;color:var(--ink-2)}
+
+/* 团队规格：角色链路 */
+.tm-spec-roles{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px}
+.tm-spec-roles .arrow{color:var(--ink-4);font-size:10px}
+
+/* 分段控件的只读态：成员可见但不可点 */
+.seg[data-readonly="true"]{opacity:.7}
+.seg[data-readonly="true"] .seg-btn{cursor:not-allowed}
+
+/* 审计：导出按钮靠右，接在 chips 行末 */
+.chips .audit-export{margin-left:auto;flex:none}
+
+/* 指标区：后端 chips 与关键数字的分隔 */
+.kpi-grid + .backend-chips,.backend-chips.metric-chips{margin-top:10px}

@@ -1,0 +1,118 @@
+# 演示用编排：平台 + PostgreSQL + Redis + 两个自带 MCP 服务。
+# 生产请把模型密钥、管理员口令换成 Secret，并开启 AUTH_COOKIE_SECURE + HTTPS。
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: agentpass
+      POSTGRES_DB: agentplatform
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d agentplatform"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 内置业务 MCP 服务：独立进程、独立扩缩
+  mcp-business:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command: ["uvicorn", "mcp_service.main:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      BUSINESS_DB_PATH: /data/business.db
+    volumes:
+      - platform-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+  # 示例第三方 MCP 服务：模拟外部知识库供应商
+  mcp-partner:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command: ["uvicorn", "mcp_service.partner_main:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      KNOWLEDGE_DIR: /data/knowledge
+      PARTNER_MCP_TOKEN: demo-partner-token
+    volumes:
+      - platform-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+  platform:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      PG_DSN: postgresql://agent:agentpass@postgres:5432/agentplatform
+      REDIS_URL: redis://redis:6379/0
+      DB_BACKEND: postgres
+      STATE_BACKEND: redis
+      WORKSPACE_BACKEND: local
+      MODEL_CONFIG_PATH: /data/config/platform.yaml
+      BUSINESS_DB_PATH: /data/business.db
+      AGENT_MODEL: deepseek-chat
+      AGENT_MODEL_PROVIDER: deepseek
+      MODEL_BASE_URL: https://api.deepseek.com
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      BUILTIN_MCP_URL: http://mcp-business:8080/mcp
+      PARTNER_MCP_URL: http://mcp-partner:8080/mcp
+      PARTNER_MCP_TOKEN: demo-partner-token
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      NOTIFY_ENABLED: ${NOTIFY_ENABLED:-false}
+      NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
+      LOG_FORMAT: json
+      AUTH_ENABLED: "true"
+      AUTH_COOKIE_SECURE: "false"
+      BOOTSTRAP_ADMIN_EMAIL: admin@platform.local
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      SKILL_BACKEND: postgres
+      SKILL_GIT_PATH: /data/skill-repo
+      SKILL_CONFIGMAP_PATH: /data/skill-configmaps
+      SUBAGENT_TIMEOUT_SECONDS: "180"
+      AGENT_PERMISSION_MODE: EXPLORE
+      TENANT_QPS_LIMIT: "100"
+      LOG_LEVEL: INFO
+      HOST: 0.0.0.0
+      PORT: "8080"
+    ports:
+      - "8099:8080"
+    volumes:
+      # 工作区、模型配置、业务库、知识库都要被所有副本/服务共享
+      - platform-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mcp-business:
+        condition: service_healthy
+      mcp-partner:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+      interval: 20s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pgdata:
+  platform-data:

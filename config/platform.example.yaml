@@ -1,0 +1,10 @@
+# 仅用于「首次导入」：当平台的大模型注册表为空时，启动会把这份配置导入成
+# 一条默认模型；之后请统一在控制台「大模型」里管理（支持多个模型、按租户绑定）。
+# 注意：注册表里没有可用模型时平台拒绝一切对话（不存在本地兜底）。
+model:
+  provider: deepseek          # deepseek | openai | openai_compatible
+  name: deepseek-chat
+  base_url: https://api.deepseek.com
+  api_key: ""                 # 必填
+  timeout_seconds: 90
+  max_retries: 2
